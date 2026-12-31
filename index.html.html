@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>대구 산불 확산·대응 훈련 시뮬레이터</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.css">
+<style>
+
+:root{--bg:#0b0e13;--panel:#131821;--panel2:#1a212d;--line:#2a3444;--text:#e8edf5;--muted:#94a1b5;--red:#ff4438;--orange:#ff8a1f;--yellow:#ffd23f;--green:#3ecf8e;--blue:#4da3ff}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",sans-serif;word-break:keep-all}
+button,select,input,textarea{font:inherit;color:inherit}
+button,select,textarea,input[type=text]{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+button{cursor:pointer}button:hover{border-color:var(--orange)}
+button.on{background:#4a2410;border-color:var(--orange)}
+button.primary{background:#b8271f;border-color:var(--red);font-weight:700}
+:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+header{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:8px 14px;border-bottom:2px solid var(--red);background:#10141b}
+header h1{font-size:17px}
+#alert{font-weight:700;padding:3px 10px;border-radius:4px;background:var(--panel2)}
+#alert.warn{background:#7a3d00;color:#ffe2bd}#alert.danger{background:#a5140e;color:#fff;animation:blink 1.4s infinite}
+@keyframes blink{50%{opacity:.6}}
+.notice{font-size:12px;color:var(--yellow);margin-left:auto}
+main{display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:minmax(0,1fr) auto;height:calc(100vh - 56px);min-height:620px}
+#mapwrap{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,#1a2432,#080a0e)}
+#map{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.tools{position:absolute;left:8px;top:8px;display:flex;gap:4px;flex-wrap:wrap;max-width:calc(100% - 90px)}
+.tools button{font-size:12px;padding:4px 9px;background:rgba(19,24,33,.9)}
+.tools button.on{background:#5a2c10}
+#legend{position:absolute;left:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:8px;font-size:11px;background:rgba(11,14,19,.85);padding:5px 8px;border-radius:6px;max-width:calc(100% - 16px)}
+#legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:3px}
+#hint{position:absolute;left:8px;top:44px;font-size:12px;background:rgba(11,14,19,.8);padding:3px 8px;border-radius:5px;pointer-events:none}
+aside{grid-column:2;grid-row:1/3;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:8px;border-bottom:1px solid var(--line)}
+.pane{overflow-y:auto;padding:0 12px 20px;min-height:0;flex:1}
+.pane[hidden]{display:none}
+h2{font-size:13px;margin:16px 0 8px;border-left:3px solid var(--orange);padding-left:7px}
+label.f{display:block;margin-bottom:7px;font-size:13px}
+label.f span{display:flex;justify-content:space-between;color:var(--muted)}
+label.f b{color:var(--text)}
+input[type=range]{width:100%;accent-color:var(--orange)}
+select,textarea,input[type=text]{width:100%}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.row>*{flex:1 1 auto}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.stat{background:var(--panel2);border-radius:6px;padding:7px;text-align:center}
+.stat small{display:block;color:var(--muted);font-size:11px}
+.stat b{font-size:19px;font-variant-numeric:tabular-nums}
+.big b{font-size:26px;color:var(--orange)}
+.card{background:var(--panel2);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:6px;padding:7px 9px;margin-bottom:6px;font-size:13px}
+.card.l1{border-left-color:var(--red);background:#2b1418}.card.l2{border-left-color:var(--orange)}.card.l3{border-left-color:var(--yellow)}.card.ok{border-left-color:var(--green)}
+.tag{font-size:11px;font-weight:700;padding:1px 6px;border-radius:3px;background:#333d4e;margin-right:5px}
+.l1 .tag{background:var(--red);color:#fff}.l2 .tag{background:var(--orange);color:#231000}.l3 .tag{background:var(--yellow);color:#231a00}
+.muted{color:var(--muted);font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);padding:5px 3px;text-align:right}
+th:first-child,td:first-child{text-align:left}
+.scroll{overflow-x:auto}
+#timeline{grid-column:1;border-top:1px solid var(--line);background:var(--panel);padding:8px 12px}
+.tl{display:flex;gap:8px;align-items:center}
+.tl input{flex:1;min-width:0}
+#clock{min-width:88px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.hz{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:6px}
+.hz button{padding:4px 2px;border-top:4px solid;font-size:12px;line-height:1.35}
+.hz b{display:block;font-size:14px;font-variant-numeric:tabular-nums}
+footer{padding:16px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+footer strong{color:var(--yellow)}
+footer ul{margin:6px 0 0 18px}
+@media (max-width:900px){
+ main{display:flex;flex-direction:column;height:auto}
+ #mapwrap{height:62vh;min-height:380px}
+ aside{border-left:0}
+ .pane{overflow:visible}
+ .notice{margin-left:0}
+ #map{touch-action:pan-y}
+ #hint{top:78px}
+ #legend{font-size:10px;gap:6px}
+ #legend span:nth-child(n+7){display:none}
+}
+
+#mapwrap{background:#10151d}
+#map{position:absolute;inset:0;width:100%;height:100%}
+#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.tools{max-width:calc(100% - 56px);z-index:3}.tools select{width:auto;font-size:12px;padding:4px 6px}
+#hint{top:auto;bottom:66px;z-index:3}#legend{z-index:3;bottom:26px}
+#load{position:absolute;left:8px;right:56px;top:80px;z-index:4;font-size:12px}
+#load div{background:rgba(11,14,19,.92);padding:4px 8px;border-radius:5px;margin-bottom:3px;width:fit-content;max-width:100%}
+#load .bad{background:#7a1a12}
+.mk{font-size:11px;font-weight:700;background:rgba(8,10,14,.82);padding:1px 6px;border-radius:4px;white-space:nowrap;color:#fff}
+.mk.l1{background:#b8170f}.mk.l2{background:#c25a00}.mk.l3{background:#8a6a00}.mk.crew{background:#1463b8;border:1px solid #fff}.mk.base{background:#1d7a52}.mk.peak{color:#cfe8ff;font-weight:400}.mk.ign{font-size:24px;background:none}
+input[type=number]{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px;width:100%;text-align:center;font-size:18px;font-weight:700}
+.chk{display:flex;gap:6px;align-items:center;margin-bottom:8px;font-size:13px}
+ol.act{margin-left:18px;font-size:13px}ol.act li{margin-bottom:5px}
+@media (max-width:900px){#legend{bottom:22px}#hint{display:none}#map{touch-action:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🔥 대구 산불 확산·대응 훈련</h1>
+  <div id="alert" role="status">준비 중</div>
+  <div class="notice">⚠ 교육용 시뮬레이션입니다. 실제 재난 상황에서는 소방당국의 안내를 따르세요</div>
+</header>
+<main>
+  <section id="mapwrap">
+    <div id="map"></div>
+    <canvas id="fx"></canvas>
+    <div class="tools">
+      <select id="area" aria-label="지역"></select>
+      <button id="mIgnite" class="on">🔥 발화</button>
+      <button id="mCrew">🧑‍🚒 대원</button>
+      <button id="mBase">🚒 출동거점</button>
+      <button id="orbit">🛸 드론 선회</button>
+      <button id="chase">🎯 화선 보기</button>
+      <button id="top">2D/3D</button>
+    </div>
+    <div id="load" role="status"></div>
+    <div id="hint">지도를 누르면 발화 지점이 찍힙니다</div>
+    <div id="legend"></div>
+  </section>
+
+  <section id="timeline" aria-label="시간대별 확산 타임라인">
+    <div class="tl">
+      <button id="play" class="primary">▶ 재생</button>
+      <input id="time" type="range" min="0" max="360" step="1" value="0" aria-label="경과 시간">
+      <div id="clock"></div>
+    </div>
+    <div class="hz" id="hz"></div>
+  </section>
+
+  <aside>
+    <nav class="tabs">
+      <button data-tab="t1" class="on">상황·대응</button>
+      <button data-tab="t2">대원·요청</button>
+      <button data-tab="t3">시나리오</button>
+    </nav>
+
+    <div class="pane" id="t1">
+      <h2>실시간 날씨</h2>
+      <div class="card" id="wx">불러오는 중…</div>
+      <label class="chk"><input type="checkbox" id="live" checked> 실시간 값 + 시간별 예보 반영 (10분마다 갱신)</label>
+
+      <h2>피해 면적</h2>
+      <div class="stats big">
+        <div class="stat"><small>선택 시각</small><b id="aNow">0</b><small>ha</small></div>
+        <div class="stat"><small>6시간 후</small><b id="aPlan">0</b><small>ha</small></div>
+        <div class="stat"><small>최대 확산거리</small><b id="dist">0</b><small>km</small></div>
+      </div>
+      <p class="muted" id="edge"></p>
+
+      <h2>동원 인력·장비와 예상 시간</h2>
+      <div class="stats">
+        <label class="stat"><small>진화 인력(명)</small><input type="number" id="rP" min="0" max="5000"></label>
+        <label class="stat"><small>진화차(대)</small><input type="number" id="rT" min="0" max="500"></label>
+        <label class="stat"><small>헬기(대)</small><input type="number" id="rH" min="0" max="80"></label>
+      </div>
+      <div class="row" style="margin:6px 0"><button id="rec">권장값으로 되돌리기</button></div>
+      <div class="card" id="eta"></div>
+      <div id="dispatch"></div>
+      <label class="f"><span>거점이 지도에 없을 때 가정할 거리 <b id="o_km"></b></span><input type="range" id="km" min="1" max="25" value="6"></label>
+      <label class="f"><span>헬기 도착(가정) <b id="o_hm"></b></span><input type="range" id="hm" min="10" max="90" step="5" value="30"></label>
+
+      <h2>권장 대응 방법</h2>
+      <ol class="act" id="actions"></ol>
+
+      <h2>대피 안내</h2>
+      <div id="evac"></div>
+
+      <h2>통제 대상 등산로</h2>
+      <div id="trails"></div>
+
+      <h2>조건 직접 바꾸기</h2>
+      <div class="row" id="presets" style="margin-bottom:8px"></div>
+      <label class="f"><span>풍향(불어오는 쪽) <b id="o_dir"></b></span><input type="range" id="dir" min="0" max="359" step="1"></label>
+      <label class="f"><span>풍속 <b id="o_wind"></b></span><input type="range" id="wind" min="0" max="25" step="0.1"></label>
+      <label class="f"><span>상대습도 <b id="o_rh"></b></span><input type="range" id="rh" min="5" max="100" step="1"></label>
+      <label class="f"><span>기온 <b id="o_temp"></b></span><input type="range" id="temp" min="-20" max="42" step="0.5"></label>
+      <label class="f"><span>지형 경사 영향 <b id="o_slope"></b></span><input type="range" id="slope" min="0" max="2" step="0.1"></label>
+      <label class="f"><span>산림 수종</span><select id="species"><option value="mixed">혼효림 가정</option><option value="pine">소나무(침엽수)</option><option value="broad">활엽수</option></select></label>
+      <label class="f"><span>연료 상태</span><select id="dry"><option value="0.7">습함 (비 온 뒤)</option><option value="1">보통</option><option value="1.25">건조</option><option value="1.5">매우 건조</option></select></label>
+    </div>
+
+    <div class="pane" id="t2" hidden>
+      <h2>진화대원 현황</h2>
+      <p class="muted">‘이동 지정’을 누른 뒤 지도를 누르면 팀이 이동합니다.</p>
+      <div id="crews"></div>
+      <button id="addCrew">＋ 팀 추가</button>
+      <h2>대원 → 지휘관 요청 등록</h2>
+      <form id="reqForm">
+        <label class="f"><span>보내는 팀</span><select id="rqUnit"></select></label>
+        <div class="row">
+          <label class="f"><span>요청 종류</span><select id="rqType"><option>인력 지원</option><option>급수 지원</option><option>헬기 지원</option><option>구급 지원</option><option>주민 대피 지원</option><option>철수 승인</option><option>상황 보고</option></select></label>
+          <label class="f"><span>긴급도</span><select id="rqPri"><option value="1">긴급</option><option value="2" selected>보통</option><option value="3">낮음</option></select></label>
+        </div>
+        <label class="f"><span>내용</span><textarea id="rqText" rows="2" maxlength="200"></textarea></label>
+        <button class="primary" type="submit">요청 보내기</button>
+      </form>
+      <h2>지휘관 확인함 <span id="pend" class="muted"></span></h2>
+      <div id="reqs"></div>
+      <p class="muted">연습용입니다. 다른 기기로는 전송되지 않습니다.</p>
+    </div>
+
+    <div class="pane" id="t3" hidden>
+      <h2>시나리오 저장·비교</h2>
+      <label class="f"><span>이름</span><input type="text" id="scName" maxlength="30"></label>
+      <div class="row"><button class="primary" id="save">현재 결과 저장</button><button id="auto">예시 4종 비교</button></div>
+      <h2>비교표 (ha)</h2>
+      <div class="scroll"><table id="cmp"></table></div>
+      <p class="muted">‘겹침’은 저장한 6시간 확산 경계를 흰 점으로 표시합니다.</p>
+    </div>
+  </aside>
+</main>
+<footer>
+  <strong>⚠ 교육용 시뮬레이션입니다. 실제 재난 상황에서는 소방당국의 안내를 따르세요.</strong>
+  <ul>
+    <li><b>데이터</b>: 위성영상 Esri World Imagery(Esri, Maxar, Earthstar Geographics) · 고도 AWS Terrain Tiles · 등산로·건물·지명 OpenFreeMap © OpenMapTiles, © OpenStreetMap 기여자 · 날씨 Open-Meteo(CC BY 4.0, 비상업용 무료). 위성영상은 실시간 촬영이 아니며, 날씨는 관측소 실측이 아닌 기상모델 값입니다.</li>
+    <li><b>확산</b>: 8×8km를 50m 격자로 나눠 최소 도달시간 계산. 속도 = 5m/분 × 연료 × 건조 × e<sup>−0.022(습도−35)</sup> × (1+0.012(기온−20)) × (1+0.25×풍속<sup>1.3</sup>) × 타원형 방향계수 × e<sup>2×경사</sup></li>
+    <li><b>연료</b>: 소나무 1.0, 혼효 0.7, 활엽 0.45, 초지 1.3, 농경지·나지 0.25, 건물지 0.3, 수면 0, 큰 도로 ×0.4. 지도에 토지정보가 없으면 경사 8% 이상은 산림으로 가정.</li>
+    <li><b>자원·시간</b>: 진화선 구축력을 인력 0.25, 차량 2, 헬기 5 (m/분/단위)으로 가정하고, 누적 구축 길이가 화선 둘레를 넘는 시점을 ‘주불 진화’로 봅니다. 강풍은 효율을 낮추고, 헬기는 일출~일몰에만 투입(풍속 10m/s 초과 절반, 15m/s 초과 불가). 도착은 1차 30% → 30분 뒤 40% → 60분 뒤 30%.</li>
+    <li><b>한계</b>: 비화, 수관화, 국지풍, 실제 도로 경로는 반영하지 않았습니다. 계수는 보정되지 않았고 실제 소방 동원 기준이 아닙니다.</li>
+  </ul>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.js"></script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+
+/* ===== 데이터 연결 위치: 모두 API 키 없는 공개 서비스. 교체하려면 여기만 수정 ===== */
+const SRC={
+ sat:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+ dem:"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png",
+ osm:"https://tiles.openfreemap.org/planet",
+ wx:"https://api.open-meteo.com/v1/forecast"
+};
+const AREAS={
+ palgong:{name:"팔공산(동화사 일대)",c:[128.695,35.99]},
+ apsan:{name:"앞산",c:[128.578,35.828]},
+ hamji:{name:"함지산(노곡·조야)",c:[128.562,35.917]},
+ biseul:{name:"비슬산",c:[128.525,35.715]}
+};
+const N=160,CELL=50,HALF=N*CELL/2,HA=CELL*CELL/10000,MAXT=360;
+const HZ=[[30,"30분","#fff06a"],[60,"1시간","#ffbe18"],[120,"2시간","#ff7a00"],[180,"3시간","#e8322b"],[360,"6시간","#97245f"]];
+const FUEL=[1,.7,.45,1.3,.25,.3,0]; // 0소나무 1혼효 2활엽 3초지 4농경지·나지 5건물지 6수면
+const PRESETS=[["바람이 강해지면",{wind:12}],["습도가 낮으면",{rh:12,dry:"1.5"}],["북서풍으로 바뀌면",{dir:315,wind:8}],["비 온 뒤라면",{rh:80,dry:"0.7"}]];
+
+let areaKey=store.get("dg_area","palgong"); if(!AREAS[areaKey])areaKey="palgong";
+let Z=new Float32Array(N*N),F=new Uint8Array(N*N).fill(1),road=new Uint8Array(N*N),arr=new Float32Array(N*N).fill(Infinity);
+let places=[],trails=[],stations=[],peaks=[],waters=[],buildings=new Uint16Array(N*N);
+let P={dir:315,wind:3,rh:35,temp:5,slope:1,species:"mixed",dry:"1.25"};
+let W=null;               // 실시간 날씨
+let ign=null,now=0,playing=false,mode="ignite",t0=Date.now(),seq=0,custom=false,overlayPts=null,showHz=true,userBase=null;
+let crews=[],reqs=store.get("dg_reqs",[]),scens=[],selCrew=null;
+
+/* ---------- 좌표 ---------- */
+const area=()=>AREAS[areaKey];
+const dLat=()=>HALF/111320, dLng=()=>HALF/(111320*Math.cos(area().c[1]*Math.PI/180));
+const bounds=()=>{const[x,y]=area().c;return{w:x-dLng(),e:x+dLng(),s:y-dLat(),n:y+dLat()}};
+const ll=(gx,gy)=>{const b=bounds();return[b.w+gx/N*(b.e-b.w),b.n-gy/N*(b.n-b.s)]};
+const grid=([lng,lat])=>{const b=bounds();return[(lng-b.w)/(b.e-b.w)*N,(b.n-lat)/(b.n-b.s)*N]};
+const inG=(x,y)=>x>=0&&y>=0&&x<N&&y<N;
+const tx=(lng,z)=>(lng+180)/360*2**z;
+const ty=(lat,z)=>(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*2**z;
+const lngOf=(x,z)=>x/2**z*360-180;
+const latOf=(y,z)=>Math.atan(Math.sinh(Math.PI*(1-2*y/2**z)))*180/Math.PI;
+
+/* ---------- 고도 ---------- */
+const img=url=>new Promise((ok,no)=>{const i=new Image();i.crossOrigin="anonymous";i.onload=()=>ok(i);i.onerror=()=>no(new Error("image"));i.src=url});
+async function loadDEM(){
+ const z=13,b=bounds(),x0=Math.floor(tx(b.w,z)),x1=Math.floor(tx(b.e,z)),y0=Math.floor(ty(b.n,z)),y1=Math.floor(ty(b.s,z));
+ const c=document.createElement("canvas");c.width=(x1-x0+1)*256;c.height=(y1-y0+1)*256;const g=c.getContext("2d",{willReadFrequently:true});
+ const jobs=[];for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)jobs.push(img(SRC.dem.replace("{z}",z).replace("{x}",x).replace("{y}",y)).then(i=>g.drawImage(i,(x-x0)*256,(y-y0)*256)));
+ await Promise.all(jobs);
+ const d=g.getImageData(0,0,c.width,c.height).data,out=new Float32Array(N*N);
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){const[lng,lat]=ll(x+.5,y+.5);const px=Math.floor((tx(lng,z)-x0)*256),py=Math.floor((ty(lat,z)-y0)*256),i=(py*c.width+px)*4;out[y*N+x]=d[i]*256+d[i+1]+d[i+2]/256-32768}
+ return out;
+}
+
+/* ---------- OSM 벡터타일(MVT) 해석 ---------- */
+function pbf(buf){let p=0;const td=new TextDecoder();
+ const vi=()=>{let r=0,m=1,b;do{b=buf[p++];r+=(b&127)*m;m*=128}while(b&128);return r};
+ const each=(end,fn)=>{while(p<end){const k=vi(),f=Math.floor(k/8),w=k&7,len=w===2?vi():0,next=p+len;
+   if(!fn(f,w,len)){if(w===0)vi();else if(w===1)p+=8;else if(w===5)p+=4;else p=next}else if(w===2)p=next}};
+ const packed=len=>{const e=p+len,a=[];while(p<e)a.push(vi());return a};
+ const layers={};
+ each(buf.length,(f,w,len)=>{if(f!==3)return false;const L={features:[],keys:[],values:[],extent:4096};let name="";
+  each(p+len,(f,w,len)=>{
+   if(f===1){name=td.decode(buf.subarray(p,p+len));return true}
+   if(f===3){L.keys.push(td.decode(buf.subarray(p,p+len)));return true}
+   if(f===4){let v=null;each(p+len,(f,w,len)=>{if(f===1){v=td.decode(buf.subarray(p,p+len));return true}if(f>=4&&w===0){v=vi();p;return"done"}return false});L.values.push(v);return true}
+   if(f===2){const ft={tags:[],type:0,geom:[]};each(p+len,(f,w,len)=>{if(f===2){ft.tags=packed(len);return true}if(f===4){ft.geom=packed(len);return true}if(f===3){ft.type=vi();return"done"}return false});L.features.push(ft);return true}
+   if(f===5){L.extent=vi();return"done"}
+   return false});
+  layers[name]=L;return true});
+ return layers;
+}
+function rings(cmds){const out=[];let x=0,y=0,i=0,cur=null;
+ const zz=n=>(n>>>1)^-(n&1);
+ while(i<cmds.length){const c=cmds[i++],id=c&7,n=c>>>3;
+  if(id===7){if(cur&&cur.length)cur.push(cur[0]);continue}
+  for(let k=0;k<n;k++){x+=zz(cmds[i++]);y+=zz(cmds[i++]);if(id===1){cur=[];out.push(cur)}cur.push([x,y])}}
+ return out}
+function fillPoly(rs,fn){ // 격자 좌표 다각형 내부 칸 채우기(even-odd)
+ let lo=Infinity,hi=-Infinity;for(const r of rs)for(const[,y]of r){lo=Math.min(lo,y);hi=Math.max(hi,y)}
+ for(let y=Math.max(0,Math.floor(lo));y<=Math.min(N-1,Math.ceil(hi));y++){const cy=y+.5,xs=[];
+  for(const r of rs)for(let k=1;k<r.length;k++){const[x1,y1]=r[k-1],[x2,y2]=r[k];if((y1>cy)!==(y2>cy))xs.push(x1+(cy-y1)/(y2-y1)*(x2-x1))}
+  xs.sort((a,b)=>a-b);for(let k=0;k+1<xs.length;k+=2)for(let x=Math.max(0,Math.ceil(xs[k]-.5));x<=Math.min(N-1,Math.floor(xs[k+1]-.5));x++)fn(y*N+x)}}
+function walk(line,fn){for(let k=1;k<line.length;k++){const[x1,y1]=line[k-1],[x2,y2]=line[k],n=Math.ceil(Math.hypot(x2-x1,y2-y1)*2)||1;
+ for(let s=0;s<=n;s++){const x=Math.floor(x1+(x2-x1)*s/n),y=Math.floor(y1+(y2-y1)*s/n);if(inG(x,y))fn(y*N+x)}}}
+
+async function loadOSM(){
+ const tj=await(await fetch(SRC.osm)).json();const url=tj.tiles[0];
+ const z=14,b=bounds(),jobs=[];
+ for(let x=Math.floor(tx(b.w,z));x<=Math.floor(tx(b.e,z));x++)for(let y=Math.floor(ty(b.n,z));y<=Math.floor(ty(b.s,z));y++)
+  jobs.push(fetch(url.replace("{z}",z).replace("{x}",x).replace("{y}",y)).then(r=>{if(!r.ok)throw new Error("tile");return r.arrayBuffer()}).then(a=>({x,y,layers:pbf(new Uint8Array(a))})));
+ const tiles=await Promise.all(jobs);
+ const o={cover:new Int8Array(N*N).fill(-1),water:new Uint8Array(N*N),road:new Uint8Array(N*N),bld:new Uint16Array(N*N),places:[],trails:[],stations:[],peaks:[],names:[]};
+ for(const t of tiles){
+  const each=(name,fn)=>{const L=t.layers[name];if(!L)return;for(const f of L.features){const pr={};for(let k=0;k<f.tags.length;k+=2)pr[L.keys[f.tags[k]]]=L.values[f.tags[k+1]];
+    const toLL=([px,py])=>[lngOf(t.x+px/L.extent,z),latOf(t.y+py/L.extent,z)];
+    // 타일 경계의 여분(buffer) 좌표도 그대로 사용
+    const lls=rings(f.geom).map(r=>r.map(toLL));fn(pr,f.type,lls,lls.map(r=>r.map(grid)))}};
+  each("landuse",(p,ty_,l,g)=>{if(ty_===3&&/residential|commercial|industrial|retail/.test(p.class))fillPoly(g,i=>o.cover[i]=5)});
+  each("landcover",(p,ty_,l,g)=>{if(ty_!==3)return;const c=p.class==="wood"?1:p.class==="grass"?3:/farmland|sand|rock|wetland/.test(p.class)?4:null;if(c!=null)fillPoly(g,i=>o.cover[i]=c)});
+  each("water",(p,ty_,l,g)=>{if(ty_===3)fillPoly(g,i=>o.water[i]=1)});
+  each("waterway",(p,ty_,l,g)=>{if(p.class==="river")g.forEach(r=>walk(r,i=>o.water[i]=1))});
+  each("transportation",(p,ty_,l,g)=>{if(ty_!==2)return;
+    if(p.class==="path"||p.class==="track")l.forEach(r=>o.trails.push(r));
+    else if(/motorway|trunk|primary|secondary/.test(p.class))g.forEach(r=>walk(r,i=>o.road[i]=1))});
+  each("transportation_name",(p,ty_,l)=>{if((p.class==="path"||p.class==="track")&&p.name)l.forEach(r=>o.names.push({name:p.name,pts:r}))});
+  each("building",(p,ty_,l,g)=>{if(ty_!==3)return;for(const r of g){if(!r.length)continue;const x=Math.floor(r[0][0]),y=Math.floor(r[0][1]);if(inG(x,y))o.bld[y*N+x]++}});
+  const point=(p,l,fn)=>{if(!l[0]?.[0])return;const[x,y]=grid(l[0][0]).map(Math.floor);if(inG(x,y)&&p.name)fn(x,y,p.name)};
+  each("place",(p,ty_,l)=>{if(/village|hamlet|suburb|quarter|neighbourhood|isolated/.test(p.class))point(p,l,(x,y,name)=>o.places.push({name,x,y}))});
+  each("poi",(p,ty_,l)=>{const k=p.class+" "+p.subclass;
+    if(/fire_station/.test(k)){if(l[0]?.[0])o.stations.push({name:p.name||"소방시설",ll:l[0][0]})}
+    else if(/school|kindergarten|hospital|nursing|place_of_worship/.test(k))point(p,l,(x,y,name)=>o.places.push({name,x,y,weak:/school|kindergarten|hospital|nursing/.test(k)}))});
+  each("mountain_peak",(p,ty_,l)=>point(p,l,(x,y,name)=>o.peaks.push({name,x,y})));
+ }
+ const uniq=a=>[...new Map(a.map(v=>[v.name,v])).values()];
+ o.places=uniq(o.places);o.peaks=uniq(o.peaks);o.stations=uniq(o.stations);
+ return o;
+}
+
+/* ---------- 날씨 ---------- */
+async function loadWX(){
+ const[lng,lat]=area().c;
+ const q=new URLSearchParams({latitude:lat,longitude:lng,timezone:"Asia/Seoul",wind_speed_unit:"ms",
+  current:"temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m",
+  hourly:"temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,precipitation",
+  daily:"sunrise,sunset",past_days:"3",forecast_days:"2"});
+ const r=await fetch(SRC.wx+"?"+q);if(!r.ok)throw new Error("wx");const j=await r.json(),c=j.current,h=j.hourly;
+ const key=c.time.slice(0,13),i=Math.max(0,h.time.findIndex(t=>t.startsWith(key)));
+ const rain=h.precipitation.slice(Math.max(0,i-72),i+1).reduce((a,v)=>a+(v||0),0);
+ const dry=rain>10?"0.7":rain>5?"1":rain<1&&c.relative_humidity_2m<35?"1.5":"1.25";
+ const cur={dir:c.wind_direction_10m,wind:c.wind_speed_10m,rh:c.relative_humidity_2m,temp:c.temperature_2m};
+ const hours=[cur];for(let k=1;k<=6;k++)hours.push({dir:h.wind_direction_10m[i+k],wind:h.wind_speed_10m[i+k],rh:h.relative_humidity_2m[i+k],temp:h.temperature_2m[i+k]});
+ const d=j.daily,today=Math.max(0,d.time.indexOf(c.time.slice(0,10)));
+ const min=s=>+s.slice(11,13)*60+ +s.slice(14,16);
+ return{cur,hours,dry,rain,gust:c.wind_gusts_10m,at:c.time.slice(11,16),sunrise:min(d.sunrise[today]),sunset:min(d.sunset[today])};
+}
+
+/* ---------- 확산 ---------- */
+const NB=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1],[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[1,-2],[-1,2],[-1,-2]];
+function fuelAt(i,p){const t=F[i];let f=t===1?FUEL[{pine:0,mixed:1,broad:2}[p.species]]:FUEL[t];return road[i]?f*.4:f}
+function coef(p){const base=5*(+p.dry)*Math.exp(-.022*(p.rh-35))*Math.max(.4,1+.012*(p.temp-20)),head=1+.25*Math.pow(p.wind,1.3),LB=Math.min(4,1+.15*p.wind),e=Math.sqrt(LB*LB-1)/LB,to=(p.dir+180)*Math.PI/180,wx=Math.sin(to),wy=-Math.cos(to);
+ return NB.map(([dx,dy])=>base*head*(1-e)/(1-e*(dx*wx+dy*wy)/Math.hypot(dx,dy)))}
+function spread(p,hourly){
+ const T=new Float32Array(N*N).fill(Infinity);if(!ign)return T;
+ const cs=hourly?hourly.map(h=>coef({...p,...h})):[coef(p)];
+ const heap=[];
+ const push=(t,i)=>{let k=heap.length;heap.push(null);while(k){const m=(k-1)>>1;if(heap[m][0]<=t)break;heap[k]=heap[m];k=m}heap[k]=[t,i]};
+ const pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){let k=0;for(;;){let c=2*k+1;if(c>=heap.length)break;if(c+1<heap.length&&heap[c+1][0]<heap[c][0])c++;if(heap[c][0]>=last[0])break;heap[k]=heap[c];k=c}heap[k]=last}return top};
+ const s0=ign[1]*N+ign[0];T[s0]=0;push(0,s0);
+ while(heap.length){const[t,i]=pop();if(t>T[i])continue;if(t>MAXT)break;
+  const x=i%N,y=(i/N)|0,fa=fuelAt(i,p),dirF=cs[Math.min(cs.length-1,(t/60)|0)];
+  for(let k=0;k<16;k++){const[dx,dy]=NB[k],nx=x+dx,ny=y+dy;if(!inG(nx,ny))continue;const j=ny*N+nx,fb=fuelAt(j,p);if(!fb)continue;
+   if(Math.abs(dx)+Math.abs(dy)>1){let m1=y*N+nx,m2=ny*N+x;if(Math.abs(dx)===2){m1=y*N+x+dx/2;m2=ny*N+x+dx/2}if(Math.abs(dy)===2){m1=(y+dy/2)*N+x;m2=(y+dy/2)*N+nx}if(F[m1]===6||F[m2]===6)continue}
+   const d=Math.hypot(dx,dy)*CELL,s=Math.max(-.5,Math.min(.6,(Z[j]-Z[i])/d*p.slope));
+   const nt=t+d/(((fa||fb)+fb)/2*dirF[k]*Math.exp(2*s));
+   if(nt<T[j]){T[j]=nt;push(nt,j)}}}
+ return T;
+}
+const areaAt=(T,t)=>{let c=0;for(let i=0;i<T.length;i++)if(T[i]<=t)c++;return c*HA};
+function perimeter(T,t){let c=0;for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x;if(T[i]>t)continue;
+ if(x&&T[i-1]>t&&F[i-1]!==6)c++;if(x<N-1&&T[i+1]>t&&F[i+1]!==6)c++;if(y&&T[i-N]>t&&F[i-N]!==6)c++;if(y<N-1&&T[i+N]>t&&F[i+N]!==6)c++}return c*CELL*.8}
+const liveHours=()=>$("live").checked&&W?W.hours:null;
+
+/* ---------- 자원·시간 ---------- */
+function recommend(){if(!ign)return[0,0,0];const A=areaAt(arr,60),w=1+.08*Math.max(0,P.wind-3);
+ return[Math.round((30+12*Math.sqrt(A)+.5*A)*w),Math.ceil((3+1.2*Math.sqrt(A))*w),Math.ceil((1+A/60)*w)]}
+function setRec(){const r=recommend();["rP","rT","rH"].forEach((k,i)=>$(k).value=r[i]);custom=false}
+const clockMin=t=>{const d=new Date(t0+t*6e4);const s=new Intl.DateTimeFormat("en-GB",{hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:"Asia/Seoul"}).format(d);return{s,m:+s.slice(0,2)*60+ +s.slice(3)}};
+const daylight=t=>{const m=clockMin(t).m;return W?m>=W.sunrise&&m<=W.sunset:m>=450&&m<=1040};
+const km=(a,b)=>Math.hypot((a[0]-b[0])*111.32*Math.cos(a[1]*Math.PI/180),(a[1]-b[1])*111.32);
+function groundEta(){const to=ign?ll(ign[0]+.5,ign[1]+.5):area().c;
+ let list=(userBase?[{name:"지정 출동거점",ll:userBase}]:stations).map(s=>({name:s.name,d:km(s.ll,to)*1.4})).sort((a,b)=>a.d-b.d);
+ const assumed=!list.length;if(assumed)list=[{name:"가정 거점",d:+$("km").value}];
+ return{name:list[0].name,d:list[0].d,min:Math.round(5+list[0].d/35*60),assumed}}
+function containment(T,P0,T_,H,hourly){
+ const g=groundEta().min,hm=+$("hm").value;let line=0;
+ const per=[];for(let t=0;t<=MAXT;t+=5){
+  const u=hourly?hourly[Math.min(hourly.length-1,(t/60)|0)].wind:P0.wind,eff=1/(1+Math.max(0,u-5)*.08);
+  const share=t>=g+60?1:t>=g+30?.7:t>=g?.3:0;
+  let rate=share*(.25*(+$("rP").value||0)+2*(+T_||0))*eff;
+  if(t>=hm&&daylight(t))rate+=5*H*(u>15?0:u>10?.5:1);
+  line+=rate*5;const pm=perimeter(T,t);if(t>=Math.min(g,hm)+30&&line>=pm)return t}
+ return null}
+
+/* ---------- 지도 ---------- */
+let map=null,ready=false,markers=[],crewMk=[],ignMk=null,baseMk=null,orbit=false;
+const fire=document.createElement("canvas");fire.width=fire.height=640;const fg=fire.getContext("2d");
+const small=document.createElement("canvas");small.width=small.height=N;const sg=small.getContext("2d");
+const fx=$("fx"),xg=fx.getContext("2d");
+const corners=()=>{const b=bounds();return[[b.w,b.n],[b.e,b.n],[b.e,b.s],[b.w,b.s]]};
+const FC=a=>({type:"FeatureCollection",features:a});
+function initMap(){
+ if(!window.maplibregl){note("지도 라이브러리를 불러오지 못했습니다. 파일을 내려받아 Chrome·Safari·Edge에서 인터넷에 연결한 채 열어 주세요.",true);return}
+ try{
+ map=new maplibregl.Map({container:"map",center:area().c,zoom:13.1,pitch:66,bearing:-20,maxPitch:80,minZoom:9,maxZoom:18,attributionControl:{compact:true},
+  style:{version:8,sources:{sat:{type:"raster",tiles:[SRC.sat],tileSize:256,maxzoom:18,attribution:"Esri, Maxar, Earthstar Geographics · © OpenStreetMap · OpenMapTiles · Open-Meteo"},
+   dem:{type:"raster-dem",tiles:[SRC.dem],tileSize:256,encoding:"terrarium",maxzoom:14}},
+   layers:[{id:"sat",type:"raster",source:"sat"}],terrain:{source:"dem",exaggeration:1.35}}});
+ }catch(e){note("이 브라우저에서는 3D 지도(WebGL)를 사용할 수 없습니다.",true);return}
+ map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),"top-right");
+ map.addControl(new maplibregl.ScaleControl({unit:"metric"}),"bottom-right");
+ map.on("load",()=>{
+  map.addSource("fire",{type:"canvas",canvas:fire,coordinates:corners(),animate:true});
+  map.addLayer({id:"fire",type:"raster",source:"fire",paint:{"raster-fade-duration":0}});
+  map.addSource("trails",{type:"geojson",data:FC([])});
+  map.addLayer({id:"trails",type:"line",source:"trails",paint:{"line-color":["case",["get","hot"],"#ff2d20","#ffffff"],"line-width":["interpolate",["linear"],["zoom"],11,1,16,3.5],"line-dasharray":[2,1.2]}});
+  map.addSource("cmp",{type:"geojson",data:FC([])});
+  map.addLayer({id:"cmp",type:"circle",source:"cmp",paint:{"circle-radius":2,"circle-color":"#fff"}});
+  ready=true;refreshMap();
+ });
+ map.on("click",e=>onClick([e.lngLat.lng,e.lngLat.lat]));
+ map.on("dragstart",()=>orbit&&toggleOrbit());
+}
+function marker(cls,text,at){const e=el("div","mk "+cls,text);return new maplibregl.Marker({element:e,anchor:"bottom"}).setLngLat(at).addTo(map)}
+function paintFire(){
+ const im=sg.createImageData(N,N),d=im.data,rgb=HZ.map(h=>[1,3,5].map(i=>parseInt(h[2].substr(i,2),16)));
+ for(let i=0;i<N*N;i++){const t=arr[i];if(t>MAXT)continue;let c,a;const b=rgb[HZ.findIndex(h=>t<=h[0])];
+  if(t<=now&&now>0){const age=now-t;if(age<8){c=[255,170,30];a=240}else if(age<30){c=[190,45,10];a=200}else{c=[35,22,20];a=190}}
+  else{c=b;a=showHz?115:0}
+  d[i*4]=c[0];d[i*4+1]=c[1];d[i*4+2]=c[2];d[i*4+3]=a}
+ sg.putImageData(im,0,0);fg.clearRect(0,0,640,640);fg.imageSmoothingEnabled=true;fg.drawImage(small,0,0,640,640);
+ map?.triggerRepaint();
+}
+let front=[];
+function findFront(){front=[];if(!ign||now<=0)return;for(let i=0;i<N*N;i++)if(arr[i]<=now&&now-arr[i]<8)front.push(i);const s=Math.max(1,Math.ceil(front.length/120));front=front.filter((_,k)=>k%s===0)}
+function drawFx(ts){
+ const r=fx.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);
+ if(fx.width!==Math.round(r.width*dpr)||fx.height!==Math.round(r.height*dpr)){fx.width=Math.round(r.width*dpr);fx.height=Math.round(r.height*dpr)}
+ xg.setTransform(dpr,0,0,dpr,0,0);xg.clearRect(0,0,r.width,r.height);if(!map||!front.length)return;
+ const z=Math.pow(2,(map.getZoom()-13)*.6),to=(windNow().dir+180)*Math.PI/180;
+ front.forEach((i,k)=>{const x=i%N+.5,y=((i/N)|0)+.5,p=map.project(ll(x,y)),h=(7+4*Math.sin(ts/90+k*3))*z;
+  xg.fillStyle="rgba(255,90,15,.9)";xg.beginPath();xg.moveTo(p.x-3*z,p.y);xg.quadraticCurveTo(p.x-2*z,p.y-h*.7,p.x+Math.sin(ts/150+k)*2,p.y-h*1.7);xg.quadraticCurveTo(p.x+4*z,p.y-h*.5,p.x+3*z,p.y);xg.fill();
+  xg.fillStyle="#ffe45c";xg.fillRect(p.x-z,p.y-h*.6,2*z,h*.6);
+  if(k%3===0)for(let n=0;n<3;n++){const ph=(ts/3500+n/3+k*.17)%1,q=map.project(ll(x+Math.sin(to)*ph*14,y-Math.cos(to)*ph*14));
+   xg.fillStyle=`rgba(185,180,180,${.3*(1-ph)})`;xg.beginPath();xg.arc(q.x,q.y-ph*90*z,(4+ph*22)*z,0,7);xg.fill()}});
+}
+function refreshMap(){
+ if(!map||!ready)return;paintFire();findFront();
+ map.getSource("trails").setData(FC(trails.map(r=>({type:"Feature",properties:{hot:r.some(p=>{const[x,y]=grid(p).map(Math.floor);return inG(x,y)&&arr[y*N+x]<=MAXT})},geometry:{type:"LineString",coordinates:r}}))));
+ map.getSource("cmp").setData(FC((overlayPts||[]).map(p=>({type:"Feature",properties:{},geometry:{type:"Point",coordinates:p}}))));
+ markers.forEach(m=>m.remove());markers=[];
+ const aff=places.map(p=>({p,...evac(p)})).filter(o=>o.lv).sort((a,b)=>a.lv-b.lv||a.first-b.first).slice(0,14);
+ aff.forEach(o=>markers.push(marker("l"+Math.min(3,o.lv),o.p.name,ll(o.p.x+.5,o.p.y+.5))));
+ peaks.slice(0,8).forEach(p=>markers.push(marker("peak","▲ "+p.name,ll(p.x+.5,p.y+.5))));
+ ignMk?.remove();ignMk=null;if(ign)ignMk=marker("ign","🔥",ll(ign[0]+.5,ign[1]+.5));
+ baseMk?.remove();baseMk=null;if(userBase)baseMk=marker("base","🚒 거점",userBase);
+ crewMk.forEach(m=>m.remove());crewMk=crews.map(c=>marker("crew",(crewDanger(c)?"⚠ ":"")+c.name,ll(c.x+.5,c.y+.5)));
+}
+
+/* ---------- 화면 ---------- */
+function evac(p){let first=Infinity,near=Infinity;
+ for(let y=Math.max(0,p.y-20);y<=Math.min(N-1,p.y+20);y++)for(let x=Math.max(0,p.x-20);x<=Math.min(N-1,p.x+20);x++){const t=arr[y*N+x];if(t>MAXT)continue;const d=Math.hypot(x-p.x,y-p.y);if(d<=4)first=Math.min(first,t);near=Math.min(near,d)}
+ let lv=first<=Math.max(60,now)?1:first<=180?2:first<=360?3:near*CELL<=900?4:0;if(p.weak&&lv>1&&lv<4)lv--;return{lv,first,near:near*CELL}}
+const nearBld=p=>{let c=0;for(let y=p.y-4;y<=p.y+4;y++)for(let x=p.x-4;x<=p.x+4;x++)if(inG(x,y))c+=buildings[y*N+x];return c};
+const crewDanger=c=>arr[c.y*N+c.x]<=now+60;
+const DIRS=["북","북북동","북동","동북동","동","동남동","남동","남남동","남","남남서","남서","서남서","서","서북서","북서","북북서"];
+const compass=d=>DIRS[Math.round(((d%360)+360)%360/22.5)%16];
+const windNow=()=>{const h=liveHours();return h?h[Math.min(h.length-1,(now/60)|0)]:P};
+const fmt=m=>m<60?Math.round(m)+"분":Math.floor(m/60)+"시간"+(Math.round(m%60)?" "+Math.round(m%60)+"분":"");
+
+function headInfo(){let best=0,at=null;for(let i=0;i<N*N;i++)if(arr[i]<=MAXT){const d=Math.hypot(i%N-ign[0],((i/N)|0)-ign[1]);if(d>best){best=d;at=i}}
+ return{km:best*CELL/1000,bearing:at==null?(P.dir+180)%360:(Math.atan2(at%N-ign[0],-(((at/N)|0)-ign[1]))*180/Math.PI+360)%360}}
+
+function renderPlan(){
+ const has=!!ign,head=has?headInfo():{km:0,bearing:0},hourly=liveHours();
+ $("aNow").textContent=Math.round(has?areaAt(arr,now):0).toLocaleString();
+ $("aPlan").textContent=Math.round(areaAt(arr,360)).toLocaleString();
+ $("dist").textContent=head.km.toFixed(1);
+ let edge=false;for(let k=0;k<N;k++)if([arr[k],arr[N*(N-1)+k],arr[k*N],arr[k*N+N-1]].some(t=>t<=MAXT))edge=true;
+ $("edge").textContent=edge?"⚠ 분석 범위(8×8km) 경계에 닿습니다. 실제 면적은 더 클 수 있습니다.":"";
+ $("o_km").textContent=$("km").value+" km";$("o_hm").textContent=$("hm").value+"분";
+
+ const g=groundEta(),P_=+$("rP").value,T_=+$("rT").value,H=+$("rH").value;
+ const e=$("eta");e.textContent="";
+ const d=$("dispatch");d.textContent="";
+ if(has){
+  const c=containment(arr,P,T_,H,hourly);
+  e.className="card "+(c==null?"l1":c<=180?"ok":"l2");
+  e.append(el("b",null,c==null?"6시간 안에 주불 진화 어려움 — 자원 증원 필요":`예상 주불 진화: 발화 후 약 ${fmt(c)} (${clockMin(c).s}경)`),el("div","muted",c==null?"광역 지원과 방어선 후퇴를 검토하세요.":`그때 예상 면적 ${Math.round(areaAt(arr,c)).toLocaleString()}ha · 잔불 정리 시간은 별도`));
+  const hm=+$("hm").value;
+  [[g.min,`지상 1차 도착 (${g.name}, 도로 약 ${g.d.toFixed(1)}km${g.assumed?", 가정":""})`,`인력 ${Math.round(P_*.3)}명 · 차량 ${Math.round(T_*.3)}대`],
+   [g.min+30,"2차 증원",`인력 ${Math.round(P_*.4)}명 · 차량 ${Math.round(T_*.4)}대`],
+   [g.min+60,"3차 증원",`인력 ${P_-Math.round(P_*.3)-Math.round(P_*.4)}명 · 차량 ${T_-Math.round(T_*.3)-Math.round(T_*.4)}대`],
+   [hm,daylight(hm)?"헬기 투입":"헬기 투입 불가(야간) — 일출 후",`${H}대`]].sort((a,b)=>a[0]-b[0]).forEach(([t,title,sub])=>{const card=el("div","card");card.append(el("span","tag",`+${Math.round(t)}분 ${clockMin(t).s}`),el("b",null,title),el("div","muted",sub));d.append(card)});
+ }else{e.className="card";e.textContent="지도를 눌러 발화 지점을 찍어 주세요."}
+
+ const list=places.map(p=>({p,...evac(p)})).filter(o=>o.lv).sort((a,b)=>a.lv-b.lv||a.first-b.first||a.near-b.near);
+ const box=$("evac");box.textContent="";const names=["","즉시 대피","우선 대피","대피 준비","주의"];
+ if(!list.length)box.append(el("div","card ok",has?"6시간 안에 영향이 예상되는 지명·시설이 지도 자료에 없습니다.":"—"));
+ list.slice(0,10).forEach((o,i)=>{const c=el("div","card"+(o.lv<4?" l"+o.lv:""));
+  c.append(el("span","tag",`${i+1}. ${names[o.lv]}`),el("b",null,o.p.name),el("div",null,(o.first<=now?"화선 도달 구역":o.first<=360?`약 ${fmt(o.first)} 후 (${clockMin(o.first).s}) 도달 예상`:`화선에서 약 ${Math.round(o.near/100)*100}m`)+` · 반경 200m 건물 ${nearBld(o.p)}동${o.p.weak?" · 취약시설":""}`),el("div","muted",`대피 방향: 화선 반대쪽 ${compass(head.bearing+(i%2?90:-90))} 또는 바람 위쪽 — 실제 대피소는 지자체 안내 확인`));box.append(c)});
+
+ const tb=$("trails");tb.textContent="";
+ const hot=new Map();let hotOther=0;
+ for(const n of store.names||[]){let first=Infinity;for(const p of n.pts){const[x,y]=grid(p).map(Math.floor);if(inG(x,y))first=Math.min(first,arr[y*N+x])}if(first<=MAXT)hot.set(n.name,Math.min(first,hot.get(n.name)??Infinity))}
+ for(const r of trails)if(r.some(p=>{const[x,y]=grid(p).map(Math.floor);return inG(x,y)&&arr[y*N+x]<=MAXT}))hotOther++;
+ if(!trails.length)tb.append(el("div","card","등산로 자료를 불러오지 못했거나 없습니다."));
+ else if(!hotOther)tb.append(el("div","card ok","예상 확산 범위에 걸리는 등산로가 없습니다."));
+ else{tb.append(el("div","card l1",`등산로 ${hotOther}개 구간이 확산 범위에 걸립니다 (지도에 빨간 점선). 입산 통제·탐방객 하산 안내`));
+  [...hot].sort((a,b)=>a[1]-b[1]).slice(0,6).forEach(([n,t])=>tb.append(el("div","card l2",`${n} — 약 ${fmt(t)} 후`)))}
+
+ const ol=$("actions");ol.textContent="";const add=s=>ol.append(el("li",null,s));
+ if(has){
+  add(`화두(불머리)는 ${compass(head.bearing)}쪽으로 진행합니다. 정면 진입을 피하고 ${compass(head.bearing-90)}·${compass(head.bearing+90)} 측면에서 좁혀 들어갑니다.`);
+  add(`불 뒤쪽 ${compass(head.bearing+180)} 방향의 도로·암반·이미 탄 곳을 거점으로 진화선을 시작하고, 퇴로와 안전지대를 먼저 정합니다.`);
+  if(list.length)add(`${list.slice(0,3).map(o=>o.p.name).join(", ")} 방어: 진화차 우선 배치, 가옥 주변 살수와 가연물 제거, 취약계층 먼저 대피.`);
+  if(hotOther)add("등산로 입구를 통제하고 재난문자·방송으로 하산을 안내합니다.");
+  let wd=null,wm=Infinity;for(const w of waters){const d=Math.hypot(w[0]-ign[0],w[1]-ign[1]);if(d<wm){wm=d;wd=w}}
+  if(wd)add(`헬기·급수 후보 수면: 발화점에서 ${compass(Math.atan2(wd[0]-ign[0],ign[1]-wd[1])*180/Math.PI)}쪽 약 ${(wm*CELL/1000).toFixed(1)}km (취수 가능 여부 현장 확인).`);
+  if(hourly){const k=hourly.findIndex(h=>Math.abs(((h.dir-hourly[0].dir+540)%360)-180)>=45&&h.wind>=2);if(k>0)add(`⚠ 약 ${k}시간 뒤 풍향이 ${compass(hourly[k].dir)}풍으로 바뀔 예보입니다. 측면이 새 불머리가 될 수 있으니 미리 철수 지점을 정합니다.`)}
+  if(!daylight(0)||!daylight(180))add("야간에는 헬기를 쓸 수 없습니다. 일몰 전 방어선을 구축하고 야간에는 마을 방어와 감시 위주로 전환합니다.");
+  if(P.wind>=9||(W&&W.gust>=14))add("⚠ 강풍: 비화(불씨 날림)에 대비해 화선 바람 아래쪽에 감시조를 두고, 헬기 운항 제한을 확인합니다.");
+ }else add("발화 지점을 찍으면 지형과 바람에 맞춘 대응 방법이 표시됩니다.");
+
+ const worst=list[0]?.lv,a=$("alert");
+ a.className=worst===1?"danger":worst===2||worst===3?"warn":"";
+ a.textContent=!has?"대기":worst===1?"위험: 즉시 대피 구역":worst<=3?"경계: 대피 대상 있음":"감시: 확산 추적 중";
+}
+function renderHz(){const b=$("hz");b.textContent="";HZ.forEach(([m,n,c])=>{const x=el("button",Math.round(now)===m?"on":null);x.style.borderTopColor=c;x.append(n,el("b",null,Math.round(areaAt(arr,m)).toLocaleString()+"ha"));x.onclick=()=>{playing=false;setTime(m)};b.append(x)})}
+function setClock(){const m=Math.round(now);$("time").value=m;$("clock").textContent=`+${(m/60)|0}:${String(m%60).padStart(2,"0")} (${clockMin(m).s})`}
+function setTime(t){now=Math.max(0,Math.min(MAXT,t));setClock();$("play").textContent=playing?"⏸ 정지":"▶ 재생";renderPlan();renderHz();renderCrews();syncUI();refreshMap()}
+function recompute(){arr=spread(P,liveHours());if(!custom)setRec();setTime(now)}
+function syncUI(){const v=liveHours()?{...P,...windNow()}:P;for(const k of["dir","wind","rh","temp","slope","species","dry"])$(k).value=v[k];
+ $("o_dir").textContent=`${compass(v.dir)}풍 ${Math.round(v.dir)}°`;$("o_wind").textContent=(+v.wind).toFixed(1)+" m/s";$("o_rh").textContent=Math.round(v.rh)+" %";$("o_temp").textContent=v.temp+" ℃";$("o_slope").textContent="×"+(+v.slope).toFixed(1)}
+function renderWX(){const b=$("wx");b.textContent="";
+ if(!W){b.className="card l1";b.textContent="실시간 날씨를 불러오지 못했습니다. 아래에서 직접 입력한 값으로 계산합니다.";return}
+ b.className="card ok";const c=W.cur,dry={"0.7":"습함","1":"보통","1.25":"건조","1.5":"매우 건조"}[W.dry];
+ b.append(el("b",null,`${area().name} · ${W.at} 기준`),el("div",null,`${compass(c.dir)}풍 ${c.wind}m/s (돌풍 ${W.gust}) · 습도 ${c.rh}% · ${c.temp}℃`),el("div","muted",`최근 3일 강수 ${W.rain.toFixed(1)}mm → 연료 ${dry} 추정 · Open-Meteo 모델값`))}
+
+/* ---------- 불러오기 ---------- */
+function note(text,bad){const d=el("div",bad?"bad":null,text);$("load").append(d);return d}
+function applyWX(w){W=w;if(w&&$("live").checked)Object.assign(P,w.cur,{dry:w.dry})}
+async function loadArea(){
+ const my=++seq;playing=false;ign=null;now=0;userBase=null;overlayPts=null;custom=false;W=null;
+ Z=new Float32Array(N*N);F=new Uint8Array(N*N).fill(1);road=new Uint8Array(N*N);buildings=new Uint16Array(N*N);arr=new Float32Array(N*N).fill(Infinity);
+ places=[];trails=[];stations=[];peaks=[];waters=[];store.names=[];
+ crews=store.get("dg_crews_"+areaKey,[{id:1,name:"진화 1팀",n:12,x:64,y:88},{id:2,name:"진화 2팀",n:10,x:96,y:92}]);selCrew=crews[0]?.id;
+ scens=store.get("dg_sc_"+areaKey,[]);crewSig="";
+ $("load").textContent="";const wait=note(area().name+" 지형·지도·날씨 불러오는 중…");
+ if(map){map.jumpTo({center:area().c,zoom:13.1,pitch:66});map.getSource("fire")?.setCoordinates(corners())}
+ setTime(0);renderCmp();
+ const[dem,osm,wx]=await Promise.allSettled([loadDEM(),loadOSM(),loadWX()]);
+ if(my!==seq)return;wait.remove();
+ if(dem.status==="fulfilled")Z=dem.value;else note("고도 자료 실패: 경사를 반영하지 않습니다.",true);
+ const slope=i=>{const x=i%N,y=(i/N)|0;return Math.hypot(Z[y*N+Math.min(N-1,x+1)]-Z[y*N+Math.max(0,x-1)],Z[Math.min(N-1,y+1)*N+x]-Z[Math.max(0,y-1)*N+x])/(2*CELL)};
+ const o=osm.status==="fulfilled"?osm.value:null;
+ if(!o)note("등산로·건물 자료 실패: 지형만으로 연료를 추정합니다.",true);
+ for(let i=0;i<N*N;i++){let f=o&&o.cover[i]>=0?o.cover[i]:dem.status!=="fulfilled"?1:slope(i)>.08?1:4;if(o){if(o.bld[i]&&f!==1)f=5;if(o.water[i])f=6}F[i]=f}
+ if(o){road=o.road;buildings=o.bld;places=o.places;trails=o.trails;stations=o.stations;peaks=o.peaks;store.names=o.names;
+  for(let y=2;y<N;y+=4)for(let x=2;x<N;x+=4)if(o.water[y*N+x])waters.push([x,y])}
+ applyWX(wx.status==="fulfilled"?wx.value:null);
+ if(!W)note("실시간 날씨 실패",true);
+ if(dem.status!=="fulfilled"&&!o&&!W)note("모든 외부 연결이 차단되었습니다. 앱 미리보기가 아닌 Chrome·Safari·Edge에서 파일을 열어 주세요.",true);
+ renderWX();t0=Date.now();
+ // 시작 예시: 중심 근처 산림에 발화점 하나
+ for(let r=0;r<60&&!ign;r++)for(let a=0;a<16;a++){const x=Math.round(80+r*Math.cos(a*.393)),y=Math.round(80+r*Math.sin(a*.393));if(F[y*N+x]===1){ign=[x,y];break}}
+ recompute();
+}
+
+/* ---------- 대원·요청 ---------- */
+let crewSig="";
+function saveCrews(){store.set("dg_crews_"+areaKey,crews);crewSig="";renderCrews();refreshMap()}
+function renderCrews(){const sig=JSON.stringify([crews,selCrew,mode,crews.map(crewDanger)]);if(sig===crewSig)return;crewSig=sig;
+ const b=$("crews");b.textContent="";
+ for(const c of crews){const d=crewDanger(c),card=el("div","card "+(d?"l1":"ok"));card.append(el("span","tag",d?"철수 검토":"활동 중"),el("b",null,c.name),el("span","muted",` ${c.n}명`),el("div","muted",d?"60분 안에 화선 도달 예상":"60분 안 화선 도달 예상 없음"));
+  const r=el("div","row"),m=el("button",c.id===selCrew&&mode==="crew"?"on":null,"이동 지정"),x=el("button",null,"삭제");m.onclick=()=>{selCrew=c.id;setMode("crew");$("mapwrap").scrollIntoView({behavior:"smooth"})};x.onclick=()=>{crews=crews.filter(k=>k!==c);saveCrews()};r.append(m,x);card.append(r);b.append(card)}
+ const s=$("rqUnit"),keep=s.value;s.textContent="";crews.forEach(c=>s.append(el("option",null,c.name)));if(crews.some(c=>c.name===keep))s.value=keep}
+function renderReqs(){const b=$("reqs");b.textContent="";const l=[...reqs].sort((a,c)=>(a.st==="완료")-(c.st==="완료")||a.pri-c.pri||c.id-a.id);
+ if(!l.length)b.append(el("div","card","등록된 요청이 없습니다."));
+ for(const q of l){const card=el("div","card "+(q.st==="완료"?"ok":"l"+q.pri));card.append(el("span","tag",q.st),el("b",null,`${["","긴급","보통","낮음"][q.pri]} · ${q.type}`),el("div",null,q.text||"(내용 없음)"),el("div","muted",`${q.unit} · ${q.at}`));
+  if(q.st!=="완료"){const n=el("button",null,q.st==="대기"?"확인·승인":"완료 처리");n.onclick=()=>{q.st=q.st==="대기"?"승인":"완료";store.set("dg_reqs",reqs);renderReqs()};card.append(n)}b.append(card)}
+ const n=reqs.filter(q=>q.st==="대기").length;$("pend").textContent=n?`대기 ${n}건`:""}
+$("reqForm").onsubmit=e=>{e.preventDefault();if(!$("rqUnit").value)return;reqs.push({id:Date.now(),unit:$("rqUnit").value,type:$("rqType").value,pri:+$("rqPri").value,text:$("rqText").value.trim(),st:"대기",at:clockMin((Date.now()-t0)/6e4).s});$("rqText").value="";store.set("dg_reqs",reqs);renderReqs()};
+$("addCrew").onclick=()=>{const id=Date.now();crews.push({id,name:`지원 ${crews.length+1}팀`,n:10,x:80,y:110});selCrew=id;saveCrews();setMode("crew")};
+
+/* ---------- 시나리오 ---------- */
+function snapshot(name,p,T,hourly){const r=ign,edge=[];for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){const i=y*N+x;if(T[i]<=MAXT&&(x+y)%2===0&&[i-1,i+1,i-N,i+N].some(j=>T[j]>MAXT))edge.push(ll(x+.5,y+.5))}
+ return{id:Date.now()+Math.random(),name,dir:p.dir,wind:p.wind,rh:p.rh,a:[60,180,360].map(t=>Math.round(areaAt(T,t))),hit:places.filter(q=>{for(let y=q.y-4;y<=q.y+4;y++)for(let x=q.x-4;x<=q.x+4;x++)if(inG(x,y)&&T[y*N+x]<=MAXT)return true}).length,c:containment(T,p,+$("rT").value,+$("rH").value,hourly),edge}}
+let shown=null;
+function renderCmp(){store.set("dg_sc_"+areaKey,scens);const t=$("cmp");t.textContent="";if(!scens.length){t.append(el("caption","muted","저장한 시나리오가 없습니다."));return}
+ const hr=el("tr");["시나리오","1시간","3시간","6시간","영향","진화",""].forEach(h=>hr.append(el("th",null,h)));t.append(hr);
+ scens.forEach(s=>{const tr=el("tr"),n=el("td");n.append(el("b",null,s.name),el("div","muted",`${compass(s.dir)}풍 ${s.wind}m/s · ${s.rh}%`));tr.append(n);s.a.forEach(v=>tr.append(el("td",null,v.toLocaleString())));tr.append(el("td",null,s.hit+"곳"),el("td",null,s.c==null?"6h+":fmt(s.c)));
+  const td=el("td"),o=el("button",shown===s.id?"on":null,"겹침"),x=el("button",null,"✕");o.onclick=()=>{shown=shown===s.id?null:s.id;overlayPts=shown?s.edge:null;renderCmp();refreshMap()};x.onclick=()=>{scens=scens.filter(k=>k!==s);if(shown===s.id){shown=null;overlayPts=null}renderCmp();refreshMap()};td.append(o,x);tr.append(td);t.append(tr)})}
+$("save").onclick=()=>{if(!ign)return;scens.push(snapshot($("scName").value.trim()||`시나리오 ${scens.length+1}`,{...P},arr,liveHours()));$("scName").value="";renderCmp()};
+$("auto").onclick=()=>{if(!ign)return;shown=null;overlayPts=null;const base={...P};scens=[["현재",{}],...PRESETS.slice(0,3)].map(([n,d])=>{const p={...base,...d},h=n==="현재"?liveHours():null;return snapshot(n,p,spread(p,h),h)});renderCmp();refreshMap()};
+
+/* ---------- 조작 ---------- */
+function setMode(m){mode=m;for(const[id,k]of[["mIgnite","ignite"],["mCrew","crew"],["mBase","base"]])$(id).classList.toggle("on",m===k);
+ $("hint").textContent={ignite:"지도를 누르면 발화 지점이 찍힙니다",crew:"팀이 이동할 위치를 누르세요",base:"소방차가 출발할 위치를 누르세요"}[m];crewSig="";renderCrews()}
+function onClick(at){
+ if(mode==="base"){userBase=at;setMode("ignite");setTime(now);return}
+ const[x,y]=grid(at).map(Math.floor);if(!inG(x,y)){$("hint").textContent="분석 범위(8×8km) 안을 눌러 주세요";return}
+ if(mode==="crew"){const c=crews.find(k=>k.id===selCrew);if(c){c.x=x;c.y=y;saveCrews()}setMode("ignite");return}
+ if(F[y*N+x]===6){$("hint").textContent="수면에는 불을 붙일 수 없습니다";return}
+ ign=[x,y];now=0;playing=false;custom=false;t0=Date.now();recompute()}
+$("mIgnite").onclick=()=>setMode("ignite");$("mCrew").onclick=()=>setMode("crew");$("mBase").onclick=()=>setMode("base");
+function toggleOrbit(){orbit=!orbit;$("orbit").classList.toggle("on",orbit);if(orbit)map?.easeTo({pitch:68,duration:500})}
+$("orbit").onclick=toggleOrbit;
+$("chase").onclick=()=>{if(!map||!ign)return;orbit&&toggleOrbit();const h=headInfo();map.flyTo({center:ll(ign[0]+.5,ign[1]+.5),zoom:14.3,pitch:72,bearing:h.bearing,duration:1800})};
+$("top").onclick=()=>{if(!map)return;orbit&&toggleOrbit();map.easeTo({pitch:map.getPitch()>10?0:66,bearing:0})};
+$("time").oninput=e=>{playing=false;setTime(+e.target.value)};
+$("play").onclick=()=>{playing=!playing&&!!ign;if(playing&&now>=MAXT)now=0;setTime(now)};
+for(const k of["dir","wind","rh","temp","slope","species","dry"])$(k).addEventListener("change",e=>{if(!["slope","species","dry"].includes(k)&&$("live").checked){Object.assign(P,windNow());$("live").checked=false}P[k]=k==="species"||k==="dry"?e.target.value:+e.target.value;recompute()});
+PRESETS.forEach(([n,d])=>{const b=el("button",null,n);b.onclick=()=>{Object.assign(P,windNow(),d);$("live").checked=false;recompute()};$("presets").append(b)});
+$("live").onchange=()=>{applyWX(W);recompute()};
+for(const k of["rP","rT","rH"])$(k).onchange=()=>{custom=true;renderPlan()};
+$("rec").onclick=()=>{setRec();renderPlan()};
+for(const k of["km","hm"])$(k).oninput=()=>renderPlan();
+for(const[k,v]of Object.entries(AREAS)){const o=el("option",null,v.name);o.value=k;$("area").append(o)}
+$("area").value=areaKey;$("area").onchange=e=>{areaKey=e.target.value;store.set("dg_area",areaKey);shown=null;loadArea()};
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));document.querySelectorAll(".pane").forEach(p=>p.hidden=p.id!==b.dataset.tab)});
+$("legend").append(...HZ.map(([,n,c])=>{const s=el("span"),i=el("i");i.style.background=c;s.append(i,n);return s}),el("span",null,"흰 점선=등산로 · 빨강=통제"));
+setInterval(async()=>{if(!$("live").checked||document.hidden)return;const my=seq;try{const w=await loadWX();if(my!==seq)return;applyWX(w);if(!now&&!playing)t0=Date.now();renderWX();recompute()}catch{}},600000);
+let last=0,lastUI=0,lastPaint=0;
+function frame(ts){const dt=last?Math.min(100,ts-last):16;last=ts;
+ if(orbit&&map)map.setBearing(map.getBearing()+dt*.004);
+ if(playing){now=Math.min(MAXT,now+dt*.015);if(now>=MAXT){playing=false;setTime(now)}else if(ts-lastUI>700){lastUI=ts;setTime(now)}else{setClock();if(ts-lastPaint>90){lastPaint=ts;paintFire();findFront()}}}
+ drawFx(ts);requestAnimationFrame(frame)}
+initMap();renderReqs();loadArea();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
